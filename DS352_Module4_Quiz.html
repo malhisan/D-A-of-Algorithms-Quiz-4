@@ -1,0 +1,823 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>DS352 – Module 4: Decrease-and-Conquer Quiz</title>
+<style>
+  :root {
+    --bg: #0d1117;
+    --surface: #151b26;
+    --card: #1c2235;
+    --border: #28304e;
+    --accent: #2e86de;
+    --accent2: #48dbfb;
+    --text: #e4e8f0;
+    --muted: #7a85a0;
+    --correct: #3dd68c;
+    --wrong: #f06060;
+    --warn: #f5a623;
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  body { font-family: 'Segoe UI', system-ui, sans-serif; background: var(--bg); color: var(--text); min-height: 100vh; }
+
+  .header {
+    background: linear-gradient(135deg, #151d2e 0%, #0d1117 100%);
+    border-bottom: 1px solid var(--border);
+    padding: 28px 24px 20px;
+    text-align: center;
+    position: relative; overflow: hidden;
+  }
+  .header::before {
+    content: ''; position: absolute; inset: 0;
+    background: radial-gradient(ellipse at 50% 0%, rgba(46,134,222,.16) 0%, transparent 68%);
+    pointer-events: none;
+  }
+  .course-tag {
+    display: inline-block;
+    background: rgba(46,134,222,.14); border: 1px solid rgba(46,134,222,.36);
+    color: #7abfff; font-size: 11px; font-weight: 700; letter-spacing: 2px;
+    text-transform: uppercase; padding: 4px 12px; border-radius: 20px; margin-bottom: 12px;
+  }
+  .header h1 { font-size: clamp(19px, 4vw, 30px); font-weight: 700; color: #fff; margin-bottom: 6px; }
+  .header p { color: var(--muted); font-size: 14px; }
+
+  .progress-wrap { padding: 16px 24px 0; max-width: 820px; margin: 0 auto; }
+  .progress-meta { display: flex; justify-content: space-between; font-size: 12px; color: var(--muted); margin-bottom: 8px; }
+  .progress-track { background: var(--border); border-radius: 8px; height: 8px; overflow: hidden; }
+  .progress-fill { height: 100%; background: linear-gradient(90deg, var(--accent), var(--accent2)); border-radius: 8px; transition: width .4s ease; width: 0%; }
+
+  .quiz-body { max-width: 820px; margin: 22px auto 40px; padding: 0 16px; }
+  .section-label {
+    display: inline-flex; align-items: center;
+    font-size: 11px; font-weight: 700; text-transform: uppercase; letter-spacing: 1.5px;
+    color: var(--accent2); background: rgba(72,219,251,.09); border: 1px solid rgba(72,219,251,.24);
+    padding: 3px 11px; border-radius: 20px; margin-bottom: 12px;
+  }
+  .question-card {
+    background: var(--card); border: 1px solid var(--border); border-radius: 16px;
+    padding: 28px; margin-bottom: 20px; animation: fadeIn .33s ease;
+  }
+  @keyframes fadeIn { from { opacity:0; transform:translateY(10px); } to { opacity:1; transform:translateY(0); } }
+  .q-number { font-size: 11px; font-weight: 700; color: var(--muted); letter-spacing: 1px; margin-bottom: 8px; text-transform: uppercase; }
+  .q-text { font-size: 15.5px; font-weight: 600; color: var(--text); line-height: 1.55; margin-bottom: 20px; }
+  .q-text code { background: rgba(46,134,222,.13); border: 1px solid rgba(46,134,222,.28); color: #9ecfff; font-family: Consolas,monospace; font-size: 13.5px; padding: 1px 6px; border-radius: 4px; }
+
+  .options { display: flex; flex-direction: column; gap: 10px; }
+  .option-btn {
+    background: var(--surface); border: 1.5px solid var(--border); border-radius: 10px;
+    padding: 13px 16px; cursor: pointer; display: flex; align-items: flex-start; gap: 12px;
+    text-align: left; transition: border-color .18s, background .18s, transform .1s;
+    color: var(--text); font-size: 14.5px; line-height: 1.42; width: 100%;
+  }
+  .option-btn:hover:not(:disabled) { border-color: var(--accent); background: rgba(46,134,222,.08); transform: translateX(3px); }
+  .opt-letter {
+    min-width: 26px; height: 26px; background: var(--border); border-radius: 50%;
+    display: flex; align-items: center; justify-content: center;
+    font-size: 12px; font-weight: 700; color: var(--muted); flex-shrink: 0;
+    transition: background .18s, color .18s;
+  }
+  .option-btn.correct { border-color: var(--correct); background: rgba(61,214,140,.09); }
+  .option-btn.correct .opt-letter { background: var(--correct); color: #000; }
+  .option-btn.wrong { border-color: var(--wrong); background: rgba(240,96,96,.09); }
+  .option-btn.wrong .opt-letter { background: var(--wrong); color: #fff; }
+  .option-btn:disabled { cursor: default; }
+
+  .feedback {
+    margin-top: 14px; padding: 12px 14px; border-radius: 10px;
+    font-size: 13.5px; line-height: 1.5; display: none; animation: fadeIn .22s ease;
+  }
+  .feedback.show { display: block; }
+  .feedback.correct-fb { background: rgba(61,214,140,.09); border: 1px solid rgba(61,214,140,.32); color: #80ffc0; }
+  .feedback.wrong-fb { background: rgba(240,96,96,.07); border: 1px solid rgba(240,96,96,.28); color: #ffaaaa; }
+  .feedback strong { color: #fff; }
+
+  .nav-row { display: flex; justify-content: space-between; align-items: center; margin-top: 8px; }
+  .btn-nav { background: none; border: 1.5px solid var(--border); color: var(--muted); padding: 9px 20px; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 600; transition: all .18s; }
+  .btn-nav:hover { border-color: var(--accent); color: var(--accent); }
+  .btn-nav:disabled { opacity: .3; cursor: default; }
+  .btn-primary { background: linear-gradient(135deg, var(--accent), var(--accent2)); border: none; color: #fff; padding: 10px 22px; border-radius: 8px; cursor: pointer; font-size: 13px; font-weight: 700; transition: opacity .18s, transform .1s; }
+  .btn-primary:hover { opacity: .9; transform: scale(1.02); }
+  .btn-primary:disabled { opacity: .4; cursor: default; transform: none; }
+
+  #start-screen { display: none; text-align: center; padding: 44px 20px 60px; max-width: 600px; margin: 0 auto; }
+  #start-screen.active { display: block; }
+  #quiz-container { display: none; }
+  #quiz-container.active { display: block; }
+  .start-icon { font-size: 58px; margin-bottom: 20px; }
+  .start-title { font-size: 26px; font-weight: 700; color: #fff; margin-bottom: 10px; }
+  .start-sub { color: var(--muted); font-size: 15px; line-height: 1.65; margin-bottom: 28px; }
+  .start-chips { display: flex; flex-wrap: wrap; gap: 8px; justify-content: center; margin-bottom: 32px; }
+  .chip { background: var(--card); border: 1px solid var(--border); border-radius: 20px; font-size: 12px; padding: 5px 14px; color: var(--muted); }
+  .btn-start { background: linear-gradient(135deg, var(--accent), var(--accent2)); border: none; color: #fff; padding: 14px 42px; border-radius: 10px; cursor: pointer; font-size: 16px; font-weight: 700; transition: opacity .18s; }
+  .btn-start:hover { opacity: .9; }
+
+  .score-screen { display: none; text-align: center; padding: 44px 20px 60px; max-width: 600px; margin: 0 auto; animation: fadeIn .5s ease; }
+  .score-screen.active { display: block; }
+  .score-ring { position: relative; width: 160px; height: 160px; margin: 0 auto 26px; }
+  .score-ring svg { transform: rotate(-90deg); }
+  .score-ring-bg { fill: none; stroke: var(--border); stroke-width: 12; }
+  .score-ring-fill { fill: none; stroke-width: 12; stroke-linecap: round; transition: stroke-dashoffset 1.2s ease; }
+  .ring-text { position: absolute; inset: 0; display: flex; flex-direction: column; align-items: center; justify-content: center; }
+  .score-pct { font-size: 36px; font-weight: 800; color: #fff; }
+  .score-lbl { font-size: 11px; color: var(--muted); text-transform: uppercase; letter-spacing: 1px; }
+  .grade-badge { display: inline-block; font-size: 22px; font-weight: 800; padding: 6px 22px; border-radius: 30px; margin-bottom: 18px; }
+  .grade-A { background: rgba(61,214,140,.14); color: var(--correct); border: 1.5px solid rgba(61,214,140,.38); }
+  .grade-B { background: rgba(46,134,222,.14); color: #7abfff; border: 1.5px solid rgba(46,134,222,.38); }
+  .grade-C { background: rgba(245,166,35,.11); color: var(--warn); border: 1.5px solid rgba(245,166,35,.33); }
+  .grade-D { background: rgba(240,96,96,.09); color: var(--wrong); border: 1.5px solid rgba(240,96,96,.28); }
+  .score-headline { font-size: 24px; font-weight: 700; margin-bottom: 8px; color: #fff; }
+  .score-sub { color: var(--muted); font-size: 14px; margin-bottom: 28px; }
+  .score-stats { display: grid; grid-template-columns: repeat(3,1fr); gap: 12px; margin-bottom: 32px; }
+  .stat-box { background: var(--card); border: 1px solid var(--border); border-radius: 12px; padding: 16px 12px; }
+  .stat-val { font-size: 28px; font-weight: 800; }
+  .stat-val.green { color: var(--correct); }
+  .stat-val.red { color: var(--wrong); }
+  .stat-val.blue { color: #7abfff; }
+  .stat-name { font-size: 11px; color: var(--muted); margin-top: 4px; text-transform: uppercase; letter-spacing: .8px; }
+  .btn-restart { background: linear-gradient(135deg, var(--accent), var(--accent2)); border: none; color: #fff; padding: 14px 38px; border-radius: 10px; cursor: pointer; font-size: 15px; font-weight: 700; transition: opacity .18s; }
+  .btn-restart:hover { opacity: .88; }
+</style>
+</head>
+<body>
+
+<div class="header">
+  <div class="course-tag">DS352 · Design and Analysis of Algorithms</div>
+  <h1>Module 4: Decrease-and-Conquer</h1>
+  <p>Saudi Electronic University &nbsp;·&nbsp; College of Computing and Informatics</p>
+</div>
+
+<div id="start-screen" class="active">
+  <div class="start-icon">🔻</div>
+  <div class="start-title">Test Your Module 4 Knowledge</div>
+  <div class="start-sub">This quiz covers the three types of Decrease-and-Conquer, Insertion Sort, Topological Sorting, Binary Search, and Variable-Size-Decrease algorithms including the Selection Problem and Quickselect.</div>
+  <div class="start-chips">
+    <span class="chip">35 Questions</span>
+    <span class="chip">Randomized Order</span>
+    <span class="chip">Instant Feedback</span>
+    <span class="chip">Score Report</span>
+  </div>
+  <button class="btn-start" onclick="startQuiz()">Start Quiz →</button>
+</div>
+
+<div class="progress-wrap" id="progress-wrap" style="display:none;">
+  <div class="progress-meta">
+    <span id="q-counter">Question 1 of 35</span>
+    <span id="score-live">Score: 0</span>
+  </div>
+  <div class="progress-track"><div class="progress-fill" id="prog-fill"></div></div>
+</div>
+
+<div id="quiz-container">
+  <div class="quiz-body">
+    <div id="question-area"></div>
+    <div class="nav-row">
+      <button class="btn-nav" id="btn-prev" onclick="navigate(-1)" disabled>← Previous</button>
+      <button class="btn-primary" id="btn-next" onclick="navigate(1)" disabled>Next →</button>
+    </div>
+  </div>
+</div>
+
+<div class="score-screen" id="score-screen">
+  <div class="score-ring">
+    <svg width="160" height="160" viewBox="0 0 160 160">
+      <circle class="score-ring-bg" cx="80" cy="80" r="68"/>
+      <circle class="score-ring-fill" id="ring-fill" cx="80" cy="80" r="68" stroke-dasharray="427" stroke-dashoffset="427"/>
+    </svg>
+    <div class="ring-text">
+      <span class="score-pct" id="pct-text">0%</span>
+      <span class="score-lbl">Score</span>
+    </div>
+  </div>
+  <div class="grade-badge" id="grade-badge">A</div>
+  <div class="score-headline" id="score-headline">Excellent!</div>
+  <div class="score-sub" id="score-sub">You answered 0 out of 35 questions correctly.</div>
+  <div class="score-stats">
+    <div class="stat-box"><div class="stat-val green" id="s-correct">0</div><div class="stat-name">Correct</div></div>
+    <div class="stat-box"><div class="stat-val red" id="s-wrong">0</div><div class="stat-name">Wrong</div></div>
+    <div class="stat-box"><div class="stat-val blue" id="s-skipped">0</div><div class="stat-name">Skipped</div></div>
+  </div>
+  <button class="btn-restart" onclick="restartQuiz()">↺ Retake Quiz</button>
+</div>
+
+<script>
+const ALL_QUESTIONS = [
+
+  // ── INTRODUCTION ─────────────────────────────────────────────────────
+  {
+    section: "Introduction to Decrease-and-Conquer",
+    q: "What is the core idea behind the Decrease-and-Conquer technique?",
+    options: [
+      "Divide the problem into two independent equal-sized subproblems and merge the results",
+      "Exploit the relationship between a solution to a given instance of a problem and a solution to its smaller instance",
+      "Generate all possible candidate solutions and select the best one",
+      "Reduce the problem to a known graph-traversal problem and apply DFS or BFS"
+    ],
+    answer: 1,
+    explain: "Decrease-and-Conquer <strong>exploits the relationship between a solution to a given problem instance and a solution to a smaller instance</strong> of the same problem."
+  },
+  {
+    section: "Introduction to Decrease-and-Conquer",
+    q: "How is the top-down variation of Decrease-and-Conquer typically implemented?",
+    options: [
+      "Iteratively, starting from the smallest instance and building up",
+      "Using a greedy selection at each step without revisiting choices",
+      "Using a recursive approach",
+      "Using dynamic programming tables filled from the bottom up"
+    ],
+    answer: 2,
+    explain: "The <strong>top-down variation</strong> is usually implemented using a <strong>recursive approach</strong>."
+  },
+  {
+    section: "Introduction to Decrease-and-Conquer",
+    q: "How is the bottom-up variation of Decrease-and-Conquer typically implemented?",
+    options: [
+      "Recursively, reducing the problem size by one on each call",
+      "Iteratively, starting with a solution to the smallest instance — also called the incremental approach",
+      "By generating all permutations of the input and testing each one",
+      "By applying divide-and-conquer with equal-sized sub-problems"
+    ],
+    answer: 1,
+    explain: "The <strong>bottom-up variation</strong> is implemented <strong>iteratively, starting with the smallest instance</strong> — also called the <strong>incremental approach</strong>."
+  },
+  {
+    section: "Introduction to Decrease-and-Conquer",
+    q: "How many major variations of Decrease-and-Conquer are described in the slides?",
+    options: [
+      "Two: decrease by a constant and decrease by a factor",
+      "Four: by constant, by factor, by variable, and by recursion",
+      "Three: decrease by a constant, decrease by a constant factor, and variable-size decrease",
+      "Three: top-down, bottom-up, and hybrid"
+    ],
+    answer: 2,
+    explain: "There are <strong>three major variations</strong>: decrease by a constant, decrease by a constant factor, and variable-size decrease."
+  },
+  {
+    section: "Introduction to Decrease-and-Conquer",
+    q: "In the 'decrease by a constant' variation, by how much is the instance size typically reduced on each iteration?",
+    options: [
+      "By half (factor of 2)",
+      "By one (a constant of 1), although other constant reductions can occur",
+      "By a logarithmic amount",
+      "By a variable amount depending on the input"
+    ],
+    answer: 1,
+    explain: "In decrease-by-a-constant, the size is reduced by the <strong>same constant each iteration — typically 1</strong>, though other constants are possible."
+  },
+  {
+    section: "Introduction to Decrease-and-Conquer",
+    q: "In the 'decrease by a constant factor' variation, what is the most common factor used?",
+    options: [
+      "3 — reducing the problem to one-third each time",
+      "10 — reducing the problem to one-tenth each time",
+      "2 — halving the problem size each iteration",
+      "n — reducing by the full input size"
+    ],
+    answer: 2,
+    explain: "In decrease-by-a-constant-factor, the most common factor is <strong>2</strong> — the problem size is halved on each iteration."
+  },
+  {
+    section: "Introduction to Decrease-and-Conquer",
+    q: "Which algorithm is given as the prime example of the 'variable-size decrease' variation?",
+    options: [
+      "Binary Search — halving the search space each iteration",
+      "Insertion Sort — inserting one element per pass",
+      "Euclid's algorithm for computing GCD — gcd(m, n) = gcd(n, m mod n)",
+      "Selection Sort — finding the minimum on each pass"
+    ],
+    answer: 2,
+    explain: "<strong>Euclid's algorithm</strong> is the key example of variable-size decrease: gcd(m, n) = gcd(n, m mod n), where the reduction varies at each step."
+  },
+  {
+    section: "Introduction to Decrease-and-Conquer",
+    q: "What is the efficiency of the decrease-by-a-constant-factor exponentiation algorithm (computing aⁿ recursively by halving n)?",
+    options: [
+      "O(n) — linear in the exponent n",
+      "O(n²) — quadratic due to repeated squaring",
+      "O(log n) — because the size is reduced by about half each iteration",
+      "O(2ⁿ) — exponential due to branching recursion"
+    ],
+    answer: 2,
+    explain: "Recursive exponentiation by halving is <strong>O(log n)</strong> — the size reduces by roughly half each iteration at the cost of one or two multiplications."
+  },
+
+  // ── INSERTION SORT ───────────────────────────────────────────────────
+  {
+    section: "Insertion Sort",
+    q: "What is the key idea behind Insertion Sort?",
+    options: [
+      "Repeatedly find the minimum element and swap it to the front",
+      "Compare all adjacent pairs and bubble the largest to the end each pass",
+      "Take the next element and insert it into its correct position within the already-sorted portion by scanning from right to left",
+      "Partition the array around a pivot and recursively sort each half"
+    ],
+    answer: 2,
+    explain: "Insertion Sort <strong>scans the sorted sub-array from right to left to find the correct position for the next element and inserts it there</strong>."
+  },
+  {
+    section: "Insertion Sort",
+    q: "Which design paradigm does Insertion Sort exemplify?",
+    options: [
+      "Decrease by a constant factor (halving the problem each pass)",
+      "Decrease by a constant of one (one element is placed in its correct position per pass)",
+      "Variable-size decrease (the reduction varies per pass)",
+      "Divide-and-conquer (the array is split into equal halves)"
+    ],
+    answer: 1,
+    explain: "Insertion Sort is a classic example of <strong>decrease by a constant of 1</strong> — one element is correctly placed per iteration."
+  },
+  {
+    section: "Insertion Sort",
+    q: "What is the basic operation of Insertion Sort used for complexity analysis?",
+    options: [
+      "The swap of two adjacent elements",
+      "The assignment of the new element to its target position",
+      "The key comparison A[j] > v (comparing the current element with the value being inserted)",
+      "The increment of the outer loop variable i"
+    ],
+    answer: 2,
+    explain: "The basic operation is the <strong>key comparison A[j] > v</strong>, where v = A[i] is the element being inserted."
+  },
+  {
+    section: "Insertion Sort",
+    q: "What input causes Insertion Sort's worst-case performance?",
+    options: [
+      "An array that is already sorted in non-decreasing order",
+      "An array with all elements equal to each other",
+      "An array sorted in strictly decreasing (reverse) order",
+      "An array with exactly one element out of place"
+    ],
+    answer: 2,
+    explain: "The worst case for Insertion Sort is an array in <strong>strictly decreasing order</strong> — every element must be compared with all previous sorted elements."
+  },
+  {
+    section: "Insertion Sort",
+    q: "What input causes Insertion Sort's best-case performance, and what is that complexity?",
+    options: [
+      "A randomly ordered array; best case is O(n log n)",
+      "An array already sorted in non-decreasing order; best case is O(n)",
+      "An array sorted in decreasing order; best case is O(n²)",
+      "An array with no duplicate elements; best case is O(n)"
+    ],
+    answer: 1,
+    explain: "The best case is an <strong>already sorted (non-decreasing) array</strong>, requiring only one comparison per outer-loop iteration — <strong>O(n)</strong> total."
+  },
+  {
+    section: "Insertion Sort",
+    q: "How does Insertion Sort's average-case performance compare to its worst case?",
+    options: [
+      "The average case is the same as the worst case — O(n²)",
+      "The average case is O(n log n) — significantly better than worst case",
+      "On randomly ordered arrays, Insertion Sort makes on average about half as many comparisons as in the worst case",
+      "The average case is O(n) — linear because most elements are already in place"
+    ],
+    answer: 2,
+    explain: "On randomly ordered arrays, Insertion Sort makes <strong>about half as many comparisons as in the worst case</strong> on average."
+  },
+  {
+    section: "Insertion Sort",
+    q: "What is Insertion Sort's time complexity in both the worst case and average case?",
+    options: [
+      "O(n log n) in both worst and average cases",
+      "O(n) in both worst and average cases",
+      "O(n²) in both worst and average cases",
+      "O(n²) in the worst case and O(n log n) in the average case"
+    ],
+    answer: 2,
+    explain: "Insertion Sort is <strong>O(n²) in both the worst case and average case</strong>, but with a notable advantage on almost-sorted arrays."
+  },
+  {
+    section: "Insertion Sort",
+    q: "Compared to Selection Sort and Bubble Sort, how does Insertion Sort perform?",
+    options: [
+      "Insertion Sort is slower than both Selection Sort and Bubble Sort in all cases",
+      "Insertion Sort performs the same as Selection Sort but better than Bubble Sort",
+      "Insertion Sort is better than both Selection Sort and Bubble Sort, especially on almost-sorted arrays",
+      "Insertion Sort is only faster when the array is already sorted"
+    ],
+    answer: 2,
+    explain: "The slides state that <strong>Insertion Sort is better than Selection Sort and Bubble Sort</strong>, particularly due to its strong performance on almost-sorted arrays."
+  },
+
+  // ── TOPOLOGICAL SORTING ──────────────────────────────────────────────
+  {
+    section: "Topological Sorting",
+    q: "What is a directed graph (digraph)?",
+    options: [
+      "A graph where edges have weights but no direction",
+      "A graph with directions specified for all its edges",
+      "A graph with no cycles and only unidirectional connections",
+      "A graph where every vertex must have at least one outgoing edge"
+    ],
+    answer: 1,
+    explain: "A directed graph (digraph) is a <strong>graph with directions specified for all its edges</strong>."
+  },
+  {
+    section: "Topological Sorting",
+    q: "How does the adjacency matrix of a directed graph differ from that of an undirected graph?",
+    options: [
+      "The directed graph's adjacency matrix must always be square",
+      "The directed graph's adjacency matrix does not have to be symmetric",
+      "The directed graph's adjacency matrix only stores 0s and 1s, unlike undirected graphs",
+      "The directed graph's adjacency matrix has exactly twice as many non-zero entries"
+    ],
+    answer: 1,
+    explain: "The adjacency matrix of a directed graph <strong>does not have to be symmetric</strong>, unlike an undirected graph's matrix."
+  },
+  {
+    section: "Topological Sorting",
+    q: "What is a DAG?",
+    options: [
+      "A Doubly Adjacent Graph — a graph where every vertex has both incoming and outgoing edges",
+      "A Dynamic Acyclic Graph — a graph that changes over time",
+      "A Directed Acyclic Graph — a directed graph with no directed cycles",
+      "A Dense Adjacency Graph — a graph where most pairs of vertices are connected"
+    ],
+    answer: 2,
+    explain: "DAG stands for <strong>Directed Acyclic Graph</strong> — a directed graph that contains no directed cycles. A DFS forest of a digraph is a DAG if it has no back edges."
+  },
+  {
+    section: "Topological Sorting",
+    q: "In a DFS forest of a directed graph, what are 'back edges'?",
+    options: [
+      "Edges from vertices to their descendants in the tree (other than children)",
+      "Edges from vertices to their ancestors in the DFS tree",
+      "Edges that connect vertices in different DFS trees",
+      "Edges that form the primary structure of the DFS spanning tree"
+    ],
+    answer: 1,
+    explain: "<strong>Back edges</strong> go from a vertex to one of its <strong>ancestors</strong> in the DFS tree — their presence indicates a directed cycle."
+  },
+  {
+    section: "Topological Sorting",
+    q: "What does topological sorting ask us to do?",
+    options: [
+      "Sort the vertices of a digraph by their in-degree in ascending order",
+      "List the vertices of a digraph so that for every edge, the start vertex appears before the end vertex",
+      "Find the shortest path between every pair of vertices in a digraph",
+      "Detect and remove all cycles from a directed graph"
+    ],
+    answer: 1,
+    explain: "Topological sorting asks to <strong>list vertices so that for every directed edge, the vertex it starts at appears before the vertex it points to</strong>."
+  },
+  {
+    section: "Topological Sorting",
+    q: "In the source-removal algorithm for topological sorting, what is a 'source'?",
+    options: [
+      "A vertex with no outgoing edges (a sink vertex)",
+      "The vertex with the highest number of outgoing edges",
+      "A vertex with no incoming edges",
+      "The starting vertex of the DFS traversal"
+    ],
+    answer: 2,
+    explain: "A <strong>source</strong> is a vertex with <strong>no incoming edges</strong>. The source-removal algorithm repeatedly identifies and deletes sources."
+  },
+  {
+    section: "Topological Sorting",
+    q: "Describe the source-removal algorithm for topological sorting.",
+    options: [
+      "Perform DFS and order vertices by decreasing finish time",
+      "Repeatedly identify a source vertex (no incoming edges), record it, and delete it along with all its outgoing edges; the deletion order is the topological order",
+      "Sort all vertices by in-degree and process from highest to lowest",
+      "Use BFS from every vertex and record the order in which vertices are first visited"
+    ],
+    answer: 1,
+    explain: "The source-removal algorithm <strong>repeatedly identifies a source (no incoming edges), deletes it along with all outgoing edges</strong>; the order of deletions gives the topological sort."
+  },
+  {
+    section: "Topological Sorting",
+    q: "If there are multiple sources available during the source-removal algorithm, how is the tie broken?",
+    options: [
+      "Always pick the source with the fewest outgoing edges",
+      "Always pick the source with the lexicographically smallest label",
+      "Arbitrarily — any source can be picked",
+      "Pick the source that was added to the graph first"
+    ],
+    answer: 2,
+    explain: "If there are several sources, the tie is broken <strong>arbitrarily</strong> — any source can be picked."
+  },
+  {
+    section: "Topological Sorting",
+    q: "In the course-prerequisite example from the slides, which courses have no prerequisites (i.e., can be taken first)?",
+    options: [
+      "C3 and C4, since they are the intermediate courses",
+      "C4 and C5, since they are the final courses",
+      "C1 and C2, since they have no prerequisites",
+      "Only C1, since it is the root of the dependency graph"
+    ],
+    answer: 2,
+    explain: "The slides state that <strong>C1 and C2 have no prerequisites</strong> — they are the sources in the prerequisite digraph."
+  },
+  {
+    section: "Topological Sorting",
+    q: "What type of edges in a DFS forest indicate the presence of a directed cycle?",
+    options: [
+      "Tree edges — edges forming the main DFS spanning tree",
+      "Forward edges — edges from a vertex to a descendant other than a child",
+      "Cross edges — edges that connect vertices in different trees",
+      "Back edges — edges from a vertex to one of its ancestors"
+    ],
+    answer: 3,
+    explain: "<strong>Back edges</strong> indicate a directed cycle. If a DFS forest has no back edges, the digraph is a DAG and can be topologically sorted."
+  },
+
+  // ── BINARY SEARCH ────────────────────────────────────────────────────
+  {
+    section: "Binary Search",
+    q: "What is the prerequisite for applying Binary Search to an array?",
+    options: [
+      "The array must contain only distinct (non-duplicate) elements",
+      "The array must be sorted",
+      "The array must have a power-of-two number of elements",
+      "The array must be stored in a hash table for O(1) access"
+    ],
+    answer: 1,
+    explain: "Binary Search works by comparing the key with the <strong>middle element of a sorted array</strong> — the array must be <strong>sorted</strong>."
+  },
+  {
+    section: "Binary Search",
+    q: "How does Binary Search decide which half of the array to continue searching?",
+    options: [
+      "It always searches the left half first, then the right half",
+      "It compares the search key K with the middle element A[m]: if K < A[m] search the left half, if K > A[m] search the right half, if equal stop",
+      "It randomly selects a half to search next",
+      "It searches the half that contains the element closest to K"
+    ],
+    answer: 1,
+    explain: "Binary Search compares K with A[m]: <strong>if K < A[m] → left half; if K > A[m] → right half; if K = A[m] → stop</strong>."
+  },
+  {
+    section: "Binary Search",
+    q: "Which Decrease-and-Conquer variation does Binary Search exemplify?",
+    options: [
+      "Decrease by a constant of 1 — removing one element per iteration",
+      "Variable-size decrease — the reduction varies per iteration",
+      "Decrease by a constant factor of 2 — halving the search space each iteration",
+      "Decrease by a constant factor of 3 — reducing the search space by two-thirds"
+    ],
+    answer: 2,
+    explain: "Binary Search is the principal example of <strong>decrease by a constant factor of 2</strong> — the search space is halved each iteration."
+  },
+  {
+    section: "Binary Search",
+    q: "What is the worst-case time complexity of Binary Search?",
+    options: [
+      "O(n) — linear, scanning the whole array",
+      "O(n²) — quadratic due to nested comparisons",
+      "O(log n) — the recurrence Cworst(n) = Cworst(⌊n/2⌋) + 1 solves to Θ(log n)",
+      "O(1) — constant time due to direct index calculation"
+    ],
+    answer: 2,
+    explain: "Binary Search's worst-case recurrence Cworst(n) = Cworst(⌊n/2⌋) + 1 solves to <strong>O(log n)</strong>."
+  },
+  {
+    section: "Binary Search",
+    q: "In the example from the slides (searching for key = 70 in a 13-element array), how many iterations are needed?",
+    options: [
+      "One iteration — the key is found immediately at the midpoint",
+      "Two iterations",
+      "Three iterations",
+      "Four iterations"
+    ],
+    answer: 2,
+    explain: "The slides show the search for key = 70 taking <strong>three iterations</strong> (checking indices 6, 9, then 7)."
+  },
+  {
+    section: "Binary Search",
+    q: "According to the slides, is Binary Search optimal for comparison-based searching?",
+    options: [
+      "No — there exist comparison-based algorithms that use fewer comparisons",
+      "Yes — Binary Search is an optimal searching algorithm if we restrict operations to key comparisons",
+      "Only for sorted arrays with fewer than 1000 elements",
+      "Only when the array contains no duplicate elements"
+    ],
+    answer: 1,
+    explain: "Binary Search is <strong>an optimal searching algorithm</strong> if we restrict operations to comparisons between keys."
+  },
+
+  // ── SELECTION PROBLEM & QUICKSELECT ──────────────────────────────────
+  {
+    section: "Variable-Size Decrease: Selection Problem",
+    q: "What does the Selection Problem ask?",
+    options: [
+      "Find the most frequently occurring element in an array",
+      "Find the kth smallest element (kth order statistic) in a given array A[0..n−1]",
+      "Select and remove all duplicate elements from an array",
+      "Find the element closest in value to a given target key"
+    ],
+    answer: 1,
+    explain: "The Selection Problem asks to find the <strong>kth smallest element (kth order statistic)</strong> in a given array A[0..n−1]."
+  },
+  {
+    section: "Variable-Size Decrease: Selection Problem",
+    q: "Which case of the Selection Problem is considered the hardest?",
+    options: [
+      "Finding the minimum (k = 1), since the whole array must be scanned",
+      "Finding the maximum (k = n), since the whole array must be scanned",
+      "Finding the median (k = n/2), since it is neither the minimum nor the maximum",
+      "Finding any element at a random index k"
+    ],
+    answer: 2,
+    explain: "Finding the <strong>median (k = n/2)</strong> is considered the hardest case — minimum and maximum are the easiest."
+  },
+  {
+    section: "Variable-Size Decrease: Selection Problem",
+    q: "What is the straightforward approach to solving the Selection Problem?",
+    options: [
+      "Apply binary search after hashing all elements",
+      "Sort the array first, then directly access the kth element",
+      "Scan the array k times, each time removing the minimum found",
+      "Use a max-heap of size k to track the k smallest elements"
+    ],
+    answer: 1,
+    explain: "The straightforward approach is to <strong>sort the array first and then select the kth element</strong> — the efficiency depends on the sorting algorithm used."
+  },
+  {
+    section: "Variable-Size Decrease: Selection Problem",
+    q: "What does 'partitioning around a pivot p' mean in the context of Quickselect?",
+    options: [
+      "Moving the pivot to index k−1, its final sorted position",
+      "Rearranging the array so all elements ≤ p appear before p, and all elements ≥ p appear after p",
+      "Dividing the array into two equal halves around the median",
+      "Sorting the left half of the array around the pivot value"
+    ],
+    answer: 1,
+    explain: "Partitioning rearranges the array so the <strong>left part contains elements ≤ p, followed by pivot p, followed by elements ≥ p</strong>."
+  },
+  {
+    section: "Variable-Size Decrease: Selection Problem",
+    q: "In Quickselect, if the pivot lands at split position s and s = k − 1, what does that mean?",
+    options: [
+      "The kth smallest element is in the left part of the array",
+      "The kth smallest element is in the right part of the array",
+      "The pivot p itself is the kth smallest element — the problem is solved",
+      "The algorithm must partition again with a different pivot"
+    ],
+    answer: 2,
+    explain: "If s = k − 1, then <strong>the pivot p is exactly the kth smallest element</strong> — the problem is solved."
+  },
+  {
+    section: "Variable-Size Decrease: Selection Problem",
+    q: "In Quickselect, if the split position s > k − 1, where is the kth smallest element?",
+    options: [
+      "In the right part of the partitioned array",
+      "In the left part of the partitioned array",
+      "At exactly position s in the array",
+      "The algorithm terminates and reports no solution"
+    ],
+    answer: 1,
+    explain: "If s > k − 1, the kth smallest element is in the <strong>left part</strong> of the partitioned array."
+  },
+  {
+    section: "Variable-Size Decrease: Selection Problem",
+    q: "What is the best-case time complexity of Quickselect?",
+    options: [
+      "O(n²) — the partition always produces one empty and one full sub-array",
+      "O(n log n) — balanced partitions across all iterations",
+      "O(n) — the partition immediately solves the selection problem in one pass",
+      "O(log n) — the search space is halved each iteration"
+    ],
+    answer: 2,
+    explain: "In the best case, partitioning immediately finds the split position that solves the problem: Cbest(n) = n − 1 ∈ <strong>O(n)</strong>."
+  },
+  {
+    section: "Variable-Size Decrease: Selection Problem",
+    q: "What produces Quickselect's worst-case scenario, and what is its complexity?",
+    options: [
+      "A perfectly balanced partition each time; worst case is O(n log n)",
+      "An extremely unbalanced partition each time (one part empty, other has n−1 elements) across n−1 iterations; worst case is O(n²)",
+      "A partition that places the pivot at the median each time; worst case is O(n²)",
+      "Using a random pivot that always equals the maximum element; worst case is O(n log n)"
+    ],
+    answer: 1,
+    explain: "Worst case occurs when each partition produces <strong>one empty part and one with n−1 elements</strong>, repeated across n−1 iterations — giving <strong>O(n²)</strong>."
+  },
+  {
+    section: "Variable-Size Decrease: Selection Problem",
+    q: "In the Lomuto partitioning scheme, a subarray A[l..r] is described as composed of three contiguous segments. What are they?",
+    options: [
+      "Elements equal to pivot, elements smaller than pivot, elements larger than pivot",
+      "Elements known to be smaller than pivot, elements known to be ≥ pivot, and elements yet to be compared to pivot",
+      "The pivot, elements to its left sorted, and elements to its right unsorted",
+      "Elements already in final position, elements in the left partition, elements in the right partition"
+    ],
+    answer: 1,
+    explain: "Lomuto partitioning maintains three segments: elements <strong>known smaller than pivot</strong>, elements <strong>known ≥ pivot</strong>, and elements <strong>yet to be compared</strong>."
+  }
+];
+
+let questions = [], current = 0, answers = {}, score = 0;
+
+function shuffle(arr) {
+  for (let i = arr.length - 1; i > 0; i--) {
+    const j = Math.floor(Math.random() * (i + 1));
+    [arr[i], arr[j]] = [arr[j], arr[i]];
+  }
+  return arr;
+}
+
+function startQuiz() {
+  questions = shuffle([...ALL_QUESTIONS]).map(q => {
+    const indexed = q.options.map((o, i) => ({ text: o, orig: i }));
+    shuffle(indexed);
+    const newAnswer = indexed.findIndex(x => x.orig === q.answer);
+    return { ...q, options: indexed.map(x => x.text), answer: newAnswer };
+  });
+  current = 0; answers = {}; score = 0;
+  document.getElementById('start-screen').classList.remove('active');
+  document.getElementById('progress-wrap').style.display = 'block';
+  document.getElementById('quiz-container').classList.add('active');
+  renderQuestion();
+}
+
+function renderQuestion() {
+  const q = questions[current];
+  const total = questions.length;
+  document.getElementById('q-counter').textContent = `Question ${current + 1} of ${total}`;
+  document.getElementById('score-live').textContent = `Score: ${score}`;
+  document.getElementById('prog-fill').style.width = `${(current / total) * 100}%`;
+  document.getElementById('btn-prev').disabled = current === 0;
+  const isLast = current === total - 1;
+  const answered = answers[current] !== undefined;
+  const nb = document.getElementById('btn-next');
+  nb.disabled = !answered;
+  nb.textContent = isLast ? 'Finish Quiz ✓' : 'Next →';
+
+  const L = ['A','B','C','D'];
+  const sel = answers[current];
+  const locked = sel !== undefined;
+
+  document.getElementById('question-area').innerHTML = `
+    <div class="question-card">
+      <div class="section-label">${q.section}</div>
+      <div class="q-number">Question ${current + 1} / ${total}</div>
+      <div class="q-text">${q.q}</div>
+      <div class="options">
+        ${q.options.map((opt, i) => {
+          let cls = '';
+          if (locked) {
+            if (i === q.answer) cls = 'correct';
+            else if (i === sel && sel !== q.answer) cls = 'wrong';
+          }
+          return `<button class="option-btn ${cls}" ${locked?'disabled':''} onclick="selectAnswer(${i})">
+            <span class="opt-letter">${L[i]}</span><span>${opt}</span>
+          </button>`;
+        }).join('')}
+      </div>
+      ${locked ? `<div class="feedback ${sel===q.answer?'correct-fb':'wrong-fb'} show">
+        ${sel===q.answer
+          ? `✅ <strong>Correct!</strong> ${q.explain}`
+          : `❌ <strong>Incorrect.</strong> Correct answer: <strong>${L[q.answer]}</strong>. ${q.explain}`}
+      </div>` : ''}
+    </div>`;
+}
+
+function selectAnswer(idx) {
+  if (answers[current] !== undefined) return;
+  answers[current] = idx;
+  if (idx === questions[current].answer) score++;
+  document.getElementById('score-live').textContent = `Score: ${score}`;
+  document.getElementById('btn-next').disabled = false;
+  renderQuestion();
+}
+
+function navigate(dir) {
+  if (dir === 1 && current === questions.length - 1) { showScore(); return; }
+  current = Math.max(0, Math.min(questions.length - 1, current + dir));
+  renderQuestion();
+}
+
+function showScore() {
+  document.getElementById('quiz-container').classList.remove('active');
+  document.getElementById('progress-wrap').style.display = 'none';
+  const total = questions.length, correct = score;
+  const wrong = Object.keys(answers).filter(i => answers[i] !== questions[i].answer).length;
+  const skipped = total - Object.keys(answers).length;
+  const pct = Math.round((correct / total) * 100);
+  document.getElementById('s-correct').textContent = correct;
+  document.getElementById('s-wrong').textContent = wrong;
+  document.getElementById('s-skipped').textContent = skipped;
+  document.getElementById('pct-text').textContent = pct + '%';
+  document.getElementById('score-sub').textContent = `You answered ${correct} out of ${total} questions correctly.`;
+  const circ = 2 * Math.PI * 68;
+  const fill = document.getElementById('ring-fill');
+  fill.style.strokeDasharray = circ;
+  fill.style.strokeDashoffset = circ;
+  fill.style.stroke = pct >= 80 ? '#3dd68c' : pct >= 65 ? '#2e86de' : pct >= 50 ? '#f5a623' : '#f06060';
+  setTimeout(() => fill.style.strokeDashoffset = circ - (pct / 100) * circ, 100);
+  const badge = document.getElementById('grade-badge'), hl = document.getElementById('score-headline');
+  if (pct >= 90)      { badge.textContent='A+'; badge.className='grade-badge grade-A'; hl.textContent='Outstanding! 🎉'; }
+  else if (pct >= 80) { badge.textContent='A';  badge.className='grade-badge grade-A'; hl.textContent='Excellent Work! 🌟'; }
+  else if (pct >= 70) { badge.textContent='B';  badge.className='grade-badge grade-B'; hl.textContent='Good Job! 👍'; }
+  else if (pct >= 60) { badge.textContent='C';  badge.className='grade-badge grade-C'; hl.textContent='Keep Practising 📚'; }
+  else                { badge.textContent='D';  badge.className='grade-badge grade-D'; hl.textContent='Review the Slides 🔄'; }
+  document.getElementById('score-screen').classList.add('active');
+}
+
+function restartQuiz() {
+  document.getElementById('score-screen').classList.remove('active');
+  startQuiz();
+}
+</script>
+</body>
+</html>
